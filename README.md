@@ -1,2 +1,0 @@
-# shramii-ai-voice-agent
-
