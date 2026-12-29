@@ -17,3 +17,12 @@ a new customer choice. A cancellation or move releases the old hour to the
 first qualified waiting customer who requested it, ordered by creation time
 and then entry ID. PostgreSQL commits the booking and waiting-list change
 together. The agent writes the reason to MongoDB after that commit.
+
+## FAQ and prices
+
+The simulator uses a mock ₹199 inspection fee in `data/knowledge_base/faq.json`.
+The FAQ lookup normalizes the customer's question and retrieves a matching
+English or Hindi entry as a LangChain document. It returns the approved text
+and logs the entry ID in MongoDB. Unsupported questions, including total
+repair costs, request human help. Run `python -m pytest -q tests/test_faq.py`
+to test retrieval and escalation locally.

@@ -47,7 +47,8 @@ def process_details(state: CallState, extraction: DetailExtraction) -> dict:
         if value:
             updates[target] = value
 
-    if extraction.intent != "unknown":
+    # A question during booking must preserve the customer's earlier choice.
+    if extraction.intent not in {"unknown", "question"}:
         updates["intent"] = extraction.intent
     if extraction.customer_available is False or extraction.intent in {"cancel", "reschedule", "opt_out"}:
         updates["customer_confirmed"] = False

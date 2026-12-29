@@ -39,6 +39,7 @@ class CallState(TypedDict):
     booking_status: NotRequired[str | None]
     available_slots: NotRequired[list[str]]
     decision_reason: NotRequired[str]
+    faq_source: NotRequired[str | None]
     promoted_visit_id: NotRequired[int | None]
 
     # Agent control and safety

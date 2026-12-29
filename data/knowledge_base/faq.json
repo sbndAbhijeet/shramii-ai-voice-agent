@@ -1,0 +1,42 @@
+[
+  {
+    "id": "inspection_fee",
+    "en": {
+      "questions": [
+        "inspection fee", "inspection charge", "inspection cost",
+        "how much is the inspection fee", "how much does an inspection cost",
+        "what is the inspection charge", "what is the inspection fee",
+        "how much is the visit charge", "how much is the visit fee",
+        "how much do you charge for inspection", "what are the inspection charges",
+        "visit fee", "visit charge", "diagnostic fee"
+      ],
+      "answer": "The inspection fee is ₹199. Parts and repair labour are charged separately."
+    },
+    "hi": {
+      "questions": ["जांच का शुल्क", "जाँच का शुल्क", "जांच का कितना खर्च है", "जाँच का कितना खर्च है", "विजिट चार्ज कितना है", "जांच के कितने पैसे लगेंगे"],
+      "answer": "जाँच का शुल्क ₹199 है। पुर्ज़ों और मरम्मत की मज़दूरी का खर्च अलग है।"
+    }
+  },
+  {
+    "id": "visit_hours",
+    "en": {
+      "questions": ["visit hours", "service hours", "what are your working hours", "what are the visit hours", "when do technicians visit"],
+      "answer": "We offer one-hour visits between 9 AM and 1 PM, subject to technician availability."
+    },
+    "hi": {
+      "questions": ["विजिट का समय क्या है", "टेक्नीशियन कब आते हैं", "काम का समय क्या है"],
+      "answer": "सुबह 9 बजे से दोपहर 1 बजे तक एक घंटे की विज़िट मिलती है। समय टेक्नीशियन की उपलब्धता पर निर्भर है।"
+    }
+  },
+  {
+    "id": "reschedule_process",
+    "en": {
+      "questions": ["how do i reschedule", "how can i reschedule", "how do i change my appointment", "how to reschedule"],
+      "answer": "Press 3 to reschedule, then tell us your preferred one-hour slot. We'll check availability before changing the visit."
+    },
+    "hi": {
+      "questions": ["समय कैसे बदलें", "अपॉइंटमेंट कैसे बदलें", "विजिट का समय कैसे बदलें"],
+      "answer": "समय बदलने के लिए 3 दबाएँ और अपनी पसंद का एक घंटे का समय बताएँ। समय बदलने से पहले हम उपलब्धता जाँचेंगे।"
+    }
+  }
+]
