@@ -39,3 +39,17 @@ class CustomerInput(BaseModel):
     call_id: str
     message: str = ""
     input_type: Literal["text", "keypad", "no_answer"] = "text"
+
+
+class DetailExtraction(BaseModel):
+    """Facts explicitly stated in one English or Hindi customer turn."""
+
+    intent: Literal["confirm", "reschedule", "cancel", "opt_out", "question", "unknown"] = "unknown"
+    appliance: Optional[str] = None
+    problem_description: Optional[str] = None
+    landmark: Optional[str] = None
+    preferred_time_slot: Optional[str] = None
+    urgent: bool = False
+    ambiguous_time: bool = False
+    customer_available: Optional[bool] = None
+    faq_question: Optional[str] = None

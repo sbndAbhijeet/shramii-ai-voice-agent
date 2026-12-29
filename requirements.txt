@@ -5,6 +5,7 @@ langgraph
 langchain
 langchain-core
 langchain-google-genai
+langchain-groq
 pydantic
 pydantic-settings
 sqlalchemy

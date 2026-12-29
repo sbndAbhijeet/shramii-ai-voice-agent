@@ -45,6 +45,7 @@ class CallState(TypedDict):
     handoff_required: NotRequired[bool]
     handoff_reason: NotRequired[str | None]
     do_not_call: NotRequired[bool]
+    detail_extraction: NotRequired[dict[str, Any]]
     retry_count: NotRequired[int]
 
     # Diagnostics
