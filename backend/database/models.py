@@ -94,7 +94,7 @@ class Visit(Base):
             unique=True,
             postgresql_where=text(
                 "technician_id IS NOT NULL "
-                "AND status IN ('confirmed', 'scheduled')"
+                "AND status IN ('pending', 'confirmed', 'scheduled')"
             )
         ),
     )
