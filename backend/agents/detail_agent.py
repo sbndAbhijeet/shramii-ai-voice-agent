@@ -1,30 +1,11 @@
 """Extract customer details; scheduling and booking changes belong to Decision Agent."""
 
 import os
-import re
 from collections.abc import Callable
 
 from backend.graph.state import CallState
 from backend.models.schemas import DetailExtraction
-
-
-VALID_SLOTS = ("09:00-10:00", "10:00-11:00", "11:00-12:00", "12:00-13:00")
-
-
-def normalize_slot(value: str | None) -> str | None:
-    """Accept one exact seeded hour; a range spanning hours needs clarification."""
-    if not value:
-        return None
-    if value in VALID_SLOTS:
-        return value
-    numbers = re.findall(r"\d{1,2}(?::\d{2})?", value)
-    if len(numbers) != 2:
-        return None
-    start, end = numbers
-    if ":" not in start and ":" not in end:
-        candidate = f"{int(start):02d}:00-{int(end):02d}:00"
-        return candidate if candidate in VALID_SLOTS else None
-    return None
+from backend.scheduler.slots import VALID_SLOTS, normalize_slot
 
 
 def extract_with_model(state: CallState) -> DetailExtraction:
@@ -88,9 +69,10 @@ def process_details(state: CallState, extraction: DetailExtraction) -> dict:
     elif extraction.faq_question or extraction.intent == "question":
         updates.update(next_action="rag", final_response="I will check our available service information.")
     elif extraction.ambiguous_time or (extraction.preferred_time_slot and not slot):
-        updates.update(next_action="await_details", final_response="Please choose one exact one-hour slot: 09:00-10:00, 10:00-11:00, 11:00-12:00, or 12:00-13:00.")
+        updates.update(next_action="await_details",
+                       final_response="Please choose one exact one-hour slot: " + ", ".join(VALID_SLOTS))
     elif extraction.customer_available is False:
-        updates.update(intent="reschedule", next_action="await_details",
+        updates.update(intent="reschedule", preferred_time_slot=None, next_action="await_details",
                        final_response="Understood. Would you like to reschedule? Please provide a preferred slot.")
     elif extraction.intent == "cancel":
         updates.update(next_action="decision_agent", final_response="We will process your cancellation request.")

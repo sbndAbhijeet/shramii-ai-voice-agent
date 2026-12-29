@@ -17,6 +17,7 @@ class Customer(Base):
     phone = Column(String(20), unique=True, nullable=False)
     address = Column(Text)
     landmark = Column(String(200))
+    do_not_call = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     visits = relationship("Visit", back_populates="customer")
 

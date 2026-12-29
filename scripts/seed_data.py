@@ -12,10 +12,8 @@ from backend.database.models import (
 )
 
 
-def seed_database():
-    db = SessionLocal()
-
-    try:
+def seed_database(session_factory=SessionLocal):
+    with session_factory.begin() as db:
         existing = db.scalar(
             select(func.count()).select_from(Customer)
         )
@@ -81,8 +79,8 @@ def seed_database():
             (0, 0, "09:00-10:00", "AC", "Cooling is insufficient"),
             (1, 1, "09:00-10:00", "Refrigerator", "Not cooling properly"),
             (2, 2, "09:00-10:00", "Washing Machine", "Drum is not spinning"),
-            (3, 0, "10:00-11:00", "Microwave", "Not heating food"),
-            (4, 1, "10:00-11:00", "AC", "Water leakage"),
+            (3, 1, "10:00-11:00", "Microwave", "Not heating food"),
+            (4, 0, "10:00-11:00", "AC", "Water leakage"),
             (5, 2, "10:00-11:00", "Washing Machine", "Excessive vibration"),
             (6, 0, "11:00-12:00", "Refrigerator", "Unusual noise"),
             (7, 1, "11:00-12:00", "Microwave", "Display not working"),
@@ -146,21 +144,12 @@ def seed_database():
 
         db.add_all(waiting_list)
 
-        db.commit()
-
         print("\nDatabase seeded successfully!")
         print(f"Tomorrow's date: {tomorrow}")
         print(f"Technicians: {len(technicians)}")
         print(f"Existing visits: {len(visits)}")
         print(f"Waiting-list customers: {len(waiting_list)}")
         print(f"Total customers: {len(customers) + len(waiting_customers)}")
-
-    except Exception:
-        db.rollback()
-        raise
-
-    finally:
-        db.close()
 
 
 if __name__ == "__main__":

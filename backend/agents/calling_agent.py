@@ -1,4 +1,6 @@
 
+from uuid import uuid4
+
 from backend.graph.state import CallState
 
 
@@ -12,6 +14,38 @@ DETAIL_MESSAGE = (
     "Please describe your appliance problem, "
     "provide your address landmark and preferred time slot."
 )
+
+
+def start_call(visit_id: int, session_factory=None, logger=None) -> CallState:
+    """Start a simulated outbound call only for a customer who accepts calls."""
+    from backend.database.models import Visit
+    from backend.database.postgres import SessionLocal
+
+    if logger is None:
+        from backend.database.mongo_logger import log_call_event
+        logger = log_call_event
+    with (session_factory or SessionLocal)() as db:
+        visit = db.get(Visit, visit_id)
+        if visit is None or visit.status not in {"pending", "confirmed", "scheduled"}:
+            raise ValueError("An active visit is required.")
+        if visit.customer.do_not_call:
+            raise ValueError("This customer has opted out of calls.")
+        state: CallState = {
+            "call_id": str(uuid4()),
+            "booking_id": visit.id,
+            "booking_status": visit.status,
+            "customer_id": visit.customer_id,
+            "customer_phone": visit.customer.phone,
+            "channel": "text_simulation",
+            "call_stage": "ivr",
+            "next_action": "await_input",
+            "latest_customer_input": "",
+            "final_response": IVR_MESSAGE,
+            "conversation_history": [{"role": "agent", "content": IVR_MESSAGE}],
+        }
+    logger(call_id=state["call_id"], event_type="call_started",
+           payload={"visit_id": visit_id, "agent_response": IVR_MESSAGE})
+    return state
 
 
 def process_input(state: CallState) -> dict:
