@@ -30,7 +30,7 @@ def decision_agent(state: CallState, session_factory=SessionLocal, logger=None) 
     ]
     logger(
         call_id=state["call_id"],
-        event_type="human_handoff" if result.get("handoff_required") else "agent_decision",
+        event_type="agent_decision",
         payload={
             "visit_id": state.get("booking_id"),
             "intent": state.get("intent"),

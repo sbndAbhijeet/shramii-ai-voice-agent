@@ -67,23 +67,34 @@ def process_details(state: CallState, extraction: DetailExtraction) -> dict:
     elif urgent:
         updates.update(handoff_required=True, handoff_reason="Urgent appliance hazard",
                        next_action="human_handoff", final_response="This needs a human agent. We will escalate your report.")
+    elif extraction.intent == "cancel":
+        updates.update(next_action="decision_agent", final_response="We will process your cancellation request.")
+    elif extraction.customer_available is False:
+        updates.update(intent="reschedule", preferred_time_slot=None, next_action="await_details",
+                       decision_reason="The customer is unavailable for the original visit.",
+                       final_response="Understood. Would you like to reschedule? Please provide a preferred slot.")
     elif extraction.faq_question or extraction.intent == "question":
         updates.update(next_action="rag", final_response="I will check our available service information.")
     elif extraction.ambiguous_time or (extraction.preferred_time_slot and not slot):
-        updates.update(next_action="await_details",
-                       final_response="Please choose one exact one-hour slot: " + ", ".join(VALID_SLOTS))
-    elif extraction.customer_available is False:
-        updates.update(intent="reschedule", preferred_time_slot=None, next_action="await_details",
-                       final_response="Understood. Would you like to reschedule? Please provide a preferred slot.")
-    elif extraction.intent == "cancel":
-        updates.update(next_action="decision_agent", final_response="We will process your cancellation request.")
+        if state.get("time_clarification_requested"):
+            updates.update(handoff_required=True, handoff_reason="The time remains unclear after clarification.",
+                           next_action="human_handoff", final_response="A human agent will help arrange a time.")
+        else:
+            updates.update(next_action="await_details", time_clarification_requested=True,
+                           decision_reason="The requested time does not identify a single hour.",
+                           final_response="Please choose one exact one-hour slot: " + ", ".join(VALID_SLOTS))
     elif not all((updates.get("appliance", state.get("appliance")),
                   updates.get("problem_description", state.get("problem_description")),
                   updates.get("customer_landmark", state.get("customer_landmark")),
                   updates.get("preferred_time_slot", state.get("preferred_time_slot")))):
-        updates.update(next_action="await_details", final_response="Please provide the appliance problem, landmark and an exact preferred time slot.")
+        updates.update(next_action="await_details", decision_reason="Some required visit details are missing.",
+                       final_response="Please provide the appliance problem, landmark and an exact preferred time slot.")
     else:
         updates.update(next_action="decision_agent", final_response="Thank you. We will check availability before updating your booking.")
+    if slot and not extraction.ambiguous_time:
+        updates["time_clarification_requested"] = False
+    if updates["next_action"] == "await_details":
+        updates["call_stage"] = "details"
     return updates
 
 
@@ -103,8 +114,15 @@ def detail_agent(state: CallState, extractor: Callable[[CallState], DetailExtrac
                   "next_action": "human_handoff",
                   "final_response": "I could not reliably understand those details. A human agent will help."}
         result["errors"] = [type(exc).__name__]
+    if result["next_action"] in {"await_details", "human_handoff"}:
+        result["conversation_history"] = [
+            *state.get("conversation_history", []),
+            {"role": "agent", "content": result["final_response"]},
+        ]
     logger(call_id=state["call_id"], event_type="detail_extraction",
            payload={"visit_id": state.get("booking_id"), "customer_input": state["latest_customer_input"],
                     "extraction": result.get("detail_extraction"), "next_action": result["next_action"],
-                    "handoff_reason": result.get("handoff_reason")})
+                    "handoff_reason": result.get("handoff_reason"),
+                    "reason": result.get("decision_reason"),
+                    "agent_response": result["final_response"] if result["next_action"] == "await_details" else ""})
     return result

@@ -38,7 +38,7 @@ class CallState(TypedDict):
     booking_id: NotRequired[int | None]
     booking_status: NotRequired[str | None]
     available_slots: NotRequired[list[str]]
-    decision_reason: NotRequired[str]
+    decision_reason: NotRequired[str | None]
     faq_source: NotRequired[str | None]
     promoted_visit_id: NotRequired[int | None]
 
@@ -50,6 +50,7 @@ class CallState(TypedDict):
     do_not_call: NotRequired[bool]
     detail_extraction: NotRequired[dict[str, Any]]
     retry_count: NotRequired[int]
+    time_clarification_requested: NotRequired[bool]
 
     # Diagnostics
     errors: NotRequired[list[str]]

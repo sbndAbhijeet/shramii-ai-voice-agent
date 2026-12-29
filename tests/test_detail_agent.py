@@ -1,5 +1,15 @@
 from backend.agents.detail_agent import detail_agent
 from backend.models.schemas import DetailExtraction
+from backend.scheduler.slots import normalize_slot
+
+
+def test_live_hour_formats():
+    for value in ("9 to 10 AM", "9 AM - 10 AM", "सुबह 9 से 10 बजे"):
+        assert normalize_slot(value) == "09:00-10:00"
+    assert normalize_slot("12 PM to 1 PM") == "12:00-13:00"
+    assert normalize_slot("11 AM to 12 PM") == "11:00-12:00"
+    for value in ("9 to 10 PM", "9 AM to 10 PM", "9 to 11 AM", "12 AM to 1 AM"):
+        assert normalize_slot(value) is None
 
 
 def run(reply: str, extraction: DetailExtraction, **prior):

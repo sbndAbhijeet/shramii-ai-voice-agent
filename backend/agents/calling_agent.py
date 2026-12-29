@@ -54,6 +54,9 @@ def process_input(state: CallState) -> dict:
     message = state["latest_customer_input"].strip()
     normalized = message.lower()
     input_type = state.get("input_type", "text")
+    keypad = input_type == "keypad" or (
+        state.get("call_stage", "ivr") == "ivr" and message.isdigit()
+    )
 
     result = {
         "current_agent": "calling_agent",
@@ -69,7 +72,16 @@ def process_input(state: CallState) -> dict:
         "दोबारा फोन मत करना",
     ]
 
-    if any(phrase in normalized for phrase in opt_out_phrases):
+    if input_type == "no_answer":
+        result.update(
+            call_outcome="no_answer",
+            decision_reason="The customer did not answer. The visit stays reserved.",
+            customer_confirmed=False,
+            next_action="end_call",
+            final_response="",
+        )
+
+    elif any(phrase in normalized for phrase in opt_out_phrases):
         result.update(
             intent="opt_out",
             do_not_call=True,
@@ -78,14 +90,7 @@ def process_input(state: CallState) -> dict:
             final_response="Understood. We will record your opt-out request.",
         )
 
-    elif input_type == "no_answer":
-        result.update(
-            call_outcome="no_answer",
-            next_action="end_call",
-            final_response="",
-        )
-
-    elif normalized == "1":
+    elif keypad and normalized == "1":
         result.update(
             intent="confirm",
             customer_confirmed=True,
@@ -95,7 +100,7 @@ def process_input(state: CallState) -> dict:
             final_response=DETAIL_MESSAGE,
         )
 
-    elif normalized == "2":
+    elif keypad and normalized == "2":
         result.update(
             intent="cancel",
             customer_confirmed=False,
@@ -104,7 +109,7 @@ def process_input(state: CallState) -> dict:
             final_response="We will process your cancellation request.",
         )
 
-    elif normalized == "3":
+    elif keypad and normalized == "3":
         result.update(
             intent="reschedule",
             customer_confirmed=False,
@@ -117,9 +122,10 @@ def process_input(state: CallState) -> dict:
             ),
         )
 
-    elif input_type == "keypad" or message.isdigit():
+    elif keypad:
         result.update(
             call_outcome="invalid_key",
+            decision_reason="The key was outside the three available choices.",
             retry_count=state.get("retry_count", 0) + 1,
             next_action="await_input",
             final_response=(
@@ -137,7 +143,7 @@ def process_input(state: CallState) -> dict:
     return result
 
 
-def calling_agent(state: CallState) -> dict:
+def calling_agent(state: CallState, session_factory=None, logger=None) -> dict:
     """LangGraph node that processes and persists a customer response."""
 
     result = process_input(state)
@@ -160,17 +166,19 @@ def calling_agent(state: CallState) -> dict:
 
     result["conversation_history"] = history
 
-    save_response(state, result)
+    save_response(state, result, session_factory, logger)
 
     return result
 
 
-def save_response(state: CallState, result: dict):
+def save_response(state: CallState, result: dict, session_factory=None, logger=None):
     """Save structured responses in PostgreSQL and events in MongoDB."""
 
     from backend.database.postgres import SessionLocal
     from backend.database.models import CallResponse
-    from backend.database.mongo_logger import log_call_event
+    if logger is None:
+        from backend.database.mongo_logger import log_call_event
+        logger = log_call_event
 
     message = state["latest_customer_input"]
     input_type = state.get("input_type", "text")
@@ -180,14 +188,14 @@ def save_response(state: CallState, result: dict):
     if visit_id is None:
         raise ValueError("A valid booking_id is required")
 
-    with SessionLocal.begin() as db:
+    with (session_factory or SessionLocal).begin() as db:
         db.add(
             CallResponse(
                 visit_id=visit_id,
-                input_type=input_type,
+            input_type=input_type,
                 raw_input=message or None,
                 selected_key=(
-                    message.strip()
+                    message.strip()[:10]
                     if input_type == "keypad"
                     else None
                 ),
@@ -195,7 +203,7 @@ def save_response(state: CallState, result: dict):
             )
         )
 
-    log_call_event(
+    logger(
         call_id=state["call_id"],
         event_type="call_response",
         payload={
@@ -204,6 +212,7 @@ def save_response(state: CallState, result: dict):
             "input_type": input_type,
             "agent_response": result["final_response"],
             "outcome": result["call_outcome"],
+            "reason": result.get("decision_reason"),
             "next_action": result["next_action"],
         },
     )

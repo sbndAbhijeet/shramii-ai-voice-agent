@@ -1,34 +1,15 @@
 """Exercise the actual seed and constraints in an isolated PostgreSQL transaction."""
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import sessionmaker
 
 from backend.agents.calling_agent import process_input, start_call
 from backend.agents.decision_agent import decision_agent
 from backend.agents.detail_agent import process_details
 from backend.database.models import Technician, Visit, WaitingList
-from backend.database.postgres import Base, engine
 from backend.models.schemas import DetailExtraction
 from backend.scheduler.booking import qualified
-from scripts.seed_data import seed_database
-
-
-@pytest.fixture
-def sessions():
-    with engine.connect() as connection:
-        transaction = connection.begin()
-        try:
-            # The first temp table initializes pg_temp. Only this connection sees the fixture.
-            connection.execute(text("CREATE TEMP TABLE fixture_marker (id integer)"))
-            connection.execute(text("SET LOCAL search_path TO pg_temp"))
-            Base.metadata.create_all(connection)
-            factory = sessionmaker(bind=connection, autoflush=False, join_transaction_mode="create_savepoint")
-            seed_database(factory)
-            yield factory
-        finally:
-            transaction.rollback()
 
 
 def decide(sessions, **changes):

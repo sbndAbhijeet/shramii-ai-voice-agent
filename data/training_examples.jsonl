@@ -1,0 +1,10 @@
+{"input":"My AC isn't cooling. We're near the bus stop. Please come from 9 to 10 AM.","output":{"appliance":"AC","problem_description":"Not cooling","landmark":"Bus stop","preferred_time_slot":"9 to 10 AM"}}
+{"input":"मेरा फ्रिज ठंडा नहीं कर रहा है। घर मंदिर के पास है। सुबह 10 से 11 बजे आएँ।","output":{"appliance":"Refrigerator","problem_description":"ठंडा नहीं कर रहा है","landmark":"मंदिर","preferred_time_slot":"10:00-11:00"}}
+{"input":"Please reschedule my washing machine visit to 12 PM to 1 PM. The drum has stopped spinning.","output":{"intent":"reschedule","appliance":"Washing Machine","problem_description":"Drum has stopped spinning","preferred_time_slot":"12 PM to 1 PM"}}
+{"input":"हाँ, कल की विज़िट पक्की कर दीजिए। मेरा माइक्रोवेव खाना गर्म नहीं कर रहा है।","output":{"intent":"confirm","appliance":"Microwave","problem_description":"खाना गर्म नहीं कर रहा है"}}
+{"input":"Actually, I will not be home.","output":{"customer_available":false}}
+{"input":"शायद दोपहर के खाने के बाद आ जाइए।","output":{"ambiguous_time":true,"preferred_time_slot":null}}
+{"input":"There is a burning smell coming from my refrigerator.","output":{"appliance":"Refrigerator","problem_description":"Burning smell","urgent":true}}
+{"input":"मरम्मत में कितना खर्च आएगा?","output":{"intent":"question","faq_question":"मरम्मत में कितना खर्च आएगा?"}}
+{"input":"Please cancel tomorrow's visit.","output":{"intent":"cancel"}}
+{"input":"मुझे दोबारा फोन मत करना।","output":{"intent":"opt_out"}}

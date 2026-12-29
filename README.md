@@ -26,3 +26,30 @@ English or Hindi entry as a LangChain document. It returns the approved text
 and logs the entry ID in MongoDB. Unsupported questions, including total
 repair costs, request human help. Run `python -m pytest -q tests/test_faq.py`
 to test retrieval and escalation locally.
+
+## Text call simulator
+
+With PostgreSQL and MongoDB running and the demo data seeded, run
+`python -m scripts.simulate_call 1` for mock visit 1. Substitute another
+active visit ID if needed. Free-text replies use the configured Groq model
+(`GROQ_API_KEY` and `GROQ_MODEL` in `.env`). Press Enter on an empty line
+to simulate a missed call. Confirming, rescheduling, cancelling or opting
+out writes to the local demo database.
+
+The simulator passes the returned state into the next LangGraph invocation.
+Each invocation consumes one reply and stops at a prompt, an ended call or a
+human handoff. The running process holds the conversation state. PostgreSQL
+stores responses and bookings. MongoDB stores the audit trail, including
+handoffs visible with `db.call_events.find({event_type: "human_handoff"})`.
+
+Run `python -m pytest -q tests/test_workflow.py` to exercise the eight
+assignment cases with controlled model outputs and isolated PostgreSQL data.
+
+See [scenario results](docs/scenario_results.md) for the outcomes. To run
+the separate live English, Hindi and repair-price checks, use
+`python -m scripts.test_live_workflow`. It sends three mock replies to Groq,
+rolls back the temporary SQL fixtures and retains the MongoDB audit events.
+
+The ten examples in `data/training_examples.jsonl` pair each customer reply
+with the expected `DetailExtraction` fields. Omitted fields take the schema
+defaults. These are examples for review and evaluation.
