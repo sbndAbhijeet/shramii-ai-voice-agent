@@ -6,6 +6,7 @@ fills released slots and hands uncertain cases to a human. Use the terminal
 simulator or the browser phone; neither places real calls.
 
 ![Overview of System Architecture](image.png)
+[Demo](https://youtu.be/Wg80Gi71e58)
 
 [Architecture](docs/architecture.md) · [Integration design](docs/integration_design.md) ·
 [Eight scenario results and submission evidence](docs/scenario_results.md)
