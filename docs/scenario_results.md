@@ -1,10 +1,11 @@
 # Repair call scenario results
 
-All eight cases passed in `tests/test_workflow.py`. The full suite passed
-91 tests on Python 3.14.2 in the final 30 December regression. Each case started with 10 pending visits for
-tomorrow, 3 technicians and 4 waiting customers in isolated PostgreSQL
-tables. The tests used controlled extraction results and captured the events
-in memory. They checked the saved responses, booking state and handoff count.
+**30 December 2026:** All eight assignment cases passed in the
+[workflow tests](../tests/test_workflow.py); the full suite passed **91 tests**
+on Python 3.14.2. Each case started with 10 pending visits for tomorrow,
+3 technicians and 4 waiting customers in isolated PostgreSQL tables. These
+tests use controlled model outputs and capture audit events in memory. The
+separate checks below cover live Groq extraction and MongoDB readback.
 
 | Case | Customer input | Observed response and reason | PostgreSQL result |
 |---|---|---|---|
@@ -26,7 +27,8 @@ produced one `human_handoff` event and a pending visit. The script checked
 the SQL responses and the MongoDB events, then rolled back the temporary
 PostgreSQL data. MongoDB retains the mock audit records.
 
-Run the controlled suite with `python -m pytest -q`. Run the three live
+Reproduce the scenario matrix with `python -m pytest -q tests/test_workflow.py`
+or run the full suite with `python -m pytest -q`. Run the three live
 checks with `python -m scripts.test_live_workflow` and configured Groq
 credentials. Both commands require local PostgreSQL. The live script also
 requires MongoDB.
@@ -54,7 +56,8 @@ both at 09:00–10:00. It also printed the three saved customer responses.
 The script reads the original MongoDB events for the two traced calls when
 available in the local database. Show the booking's `detail_extraction` document
 and `agent_decision` reason, then the failed extraction and `human_handoff`
-document. The following query returned five handoffs in the demo database.
+document. The query below filters for handoffs; its count depends on the
+local mock call history.
 
 ```javascript
 db.call_events.find(

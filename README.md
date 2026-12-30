@@ -1,5 +1,13 @@
 # Shramii Voice AI Agent
 
+A local repair-booking simulator for 10 visits tomorrow, 3 technicians and
+4 waiting-list customers. It confirms, cancels or reschedules mock visits,
+fills released slots and hands uncertain cases to a human. Use the terminal
+simulator or the browser phone; neither places real calls.
+
+[Architecture](docs/architecture.md) · [Integration design](docs/integration_design.md) ·
+[Eight scenario results and submission evidence](docs/scenario_results.md)
+
 ## Local setup
 
 From the repository root in PowerShell, start Docker Desktop and create a
@@ -32,10 +40,14 @@ For a repeatable run with a fresh date, the workflow tests use temporary
 tables. The [schedule query](docs/sql_queries.sql) lists confirmed and
 scheduled visits by technician.
 
-PostgreSQL enforces slot uniqueness and commits a released slot and its
-replacement together. MongoDB keeps the conversation, nested extraction
-results and decision reasons together by call ID. The audit write follows
-the booking transaction, so the two stores can fail independently.
+PostgreSQL is the source of truth for customers, technicians, visits, the
+waiting list and call responses. Foreign keys link those records; a unique
+index prevents two active visits from occupying the same technician-hour.
+The final schedule is queried from visits, and a cancellation or move and
+any resulting waiting-list promotion commit together. MongoDB groups
+transcript, extraction and decision events by call ID so it can store
+different event shapes without changing the booking schema. The audit write
+is separate from the booking transaction, so the two stores can fail independently.
 
 ## Booking decisions
 
@@ -109,7 +121,7 @@ Run `python -m scripts.show_evidence` to display the demo schedule, saved
 responses and MongoDB handoff query. The original trace documents appear
 when the local MongoDB instance contains those calls.
 
-## Record the local phone demo (PowerShell)
+## Browser phone demo (PowerShell)
 
 The existing schedule may be dated yesterday relative to tomorrow's demo. Do not reset it. The launcher creates a new SQL schema, verifies its search path, and seeds **only that schema** for tomorrow. Use one worker and loopback only. Each launch creates another isolated fixture.
 
