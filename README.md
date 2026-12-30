@@ -5,6 +5,8 @@ A local repair-booking simulator for 10 visits tomorrow, 3 technicians and
 fills released slots and hands uncertain cases to a human. Use the terminal
 simulator or the browser phone; neither places real calls.
 
+![Overview of System Architecture](image.png)
+
 [Architecture](docs/architecture.md) · [Integration design](docs/integration_design.md) ·
 [Eight scenario results and submission evidence](docs/scenario_results.md)
 
