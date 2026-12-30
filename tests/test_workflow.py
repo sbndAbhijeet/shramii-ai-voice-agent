@@ -152,3 +152,154 @@ def test_numeric_landmark_is_text_during_details(call, sessions):
     state = respond("2", DetailExtraction(landmark="2"))
     assert state["customer_landmark"] == "2"
     assert_pending(sessions)
+
+def test_availability_query_preserves_reservation(call, sessions):
+    respond, _ = call
+    respond("3")
+    state = respond("My air conditioner is broken near temple; which slots are available?", DetailExtraction(
+        intent="question", appliance="air conditioner", problem_description="Broken", landmark="Temple"))
+    assert "09:00-10:00" in state["available_slots"]
+    assert_pending(sessions)
+    assert respond("maybe", DetailExtraction())["next_action"] == "await_details"
+    assert_pending(sessions)
+    assert respond("Book 09:00-10:00", DetailExtraction())["booking_status"] == "confirmed"
+
+@pytest.mark.parametrize("ordinal,index", [("first one",0),("last one",-1),("pehla wala",0),("aakhri wala",-1)])
+def test_offer_order_and_existing_booking(call, sessions, ordinal, index):
+    respond, _ = call
+    pending = respond("Mera pehle se koi slot booked hai?")
+    assert "not yet confirmed" in pending["final_response"]
+    evening = respond("Any evening slots?", DetailExtraction(asks_availability=True))
+    assert evening["available_slots"] == [] and "09:00" not in evening["final_response"]
+    offers = respond("yes")["available_slots"]
+    assert len(offers) > 1
+    assert respond("What time is my appointment?")["available_slots"] == offers
+    assert "not yet confirmed" in respond("Is my booking still confirmed?")["final_response"]
+    final = respond(ordinal)
+    assert final["booking_status"] == "confirmed"
+    with sessions() as db:
+        assert db.get(Visit,1).time_slot == offers[index]
+
+
+def test_booking_read_is_scoped_and_current(sessions):
+    from backend.scheduler.booking import schedule
+    with sessions.begin() as db:
+        visit = db.get(Visit,1)
+        state = dict(booking_id=visit.id, customer_id=visit.customer_id, booking_query=True)
+        for status in ("pending","confirmed","cancelled"):
+            visit.status = status
+            db.flush()
+            response = schedule(db,state)["final_response"]
+            assert {"pending":"not yet confirmed","confirmed":"is confirmed","cancelled":"no active booking"}[status] in response
+        state["booking_id"] = 2
+        assert "no active booking" in schedule(db,state)["final_response"]
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("Any morning slots?", ["09:00-10:00"]), ("Any afternoon slots?", ["12:00-13:00"]),
+    ("Anything after lunch?", []), ("Anything at 9 pm?", []), ("Anything at 12 pm?", ["12:00-13:00"])
+])
+def test_filtered_offers(call, question, expected):
+    respond,_ = call
+    first = respond("What time is my appointment?")
+    result = respond(question, DetailExtraction(asks_availability=True))
+    assert result["available_slots"] == expected
+    assert not result.get("customer_confirmed")
+
+
+def test_fee_followup_after_booking_query(call, sessions):
+    respond,_ = call
+    respond("What is the inspection fee?", DetailExtraction(intent="question"))
+    respond("What time is my appointment?")
+    result = respond("Does that include replacement parts?", DetailExtraction(intent="question"))
+    assert result["faq_source"] == "parts_policy"
+    assert "separate" in result["final_response"]
+    respond("cancel mat karna")
+    assert_pending(sessions)
+
+def test_negated_cancel_and_combined_booking_availability(call, sessions):
+    respond,_ = call
+    respond("3")
+    result = respond("Cancel mat karna. What time is my appointment, and what evening slots are open?",
+                     DetailExtraction(intent="cancel", asks_booking_status=True, asks_availability=True))
+    assert "not yet confirmed" in result["final_response"]
+    assert "No eligible slot" in result["final_response"]
+    assert result["available_slots"] == []
+    assert_pending(sessions)
+
+def test_taken_offer_rechecked_before_commit(call, sessions):
+    respond,_ = call
+    offers = respond("Which slots are available?", DetailExtraction(asks_availability=True))
+    assert offers["available_slots"][-1] == "12:00-13:00"
+    with sessions.begin() as db:
+        for tech in (2,3):
+            db.add(Visit(customer_id=tech, technician_id=tech, visit_date=db.get(Visit,1).visit_date,
+                         time_slot="12:00-13:00", appliance="AC", status="pending"))
+    assert respond("last one")["next_action"] == "human_handoff"
+    assert_pending(sessions)
+
+def test_ordinal_without_offer_never_commits(call, sessions):
+    respond,_ = call
+    assert respond("pehla wala")["next_action"] == "await_details"
+    assert_pending(sessions)
+
+def test_replay_audited_computer_call_and_correction(call, sessions):
+    respond, events = call
+    for key in ("3","1","1"):
+        respond(key, input_type="keypad")
+    respond("I am facing computer lagging problem.", DetailExtraction(appliance="computer",problem_description="lagging"))
+    respond(" i live near dmart opposite near xyz medical shop. ", DetailExtraction(landmark="dmart opposite near xyz medical shop"))
+    for message in ("what slots are available","show me the slots","9-10am"):
+        result = respond(message, DetailExtraction(intent="reschedule",preferred_time_slot="9-10am"))
+        assert result["next_action"] == "await_details" and not result["available_slots"]
+        assert "computer" in result["final_response"] and "AC" in result["final_response"]
+        assert_pending(sessions)
+    result = respond("Actually fridge nahi, AC hai.",DetailExtraction(appliance="AC"))
+    assert not result["appliance_clarification"] and not result["problem_description"]
+    respond("It isn't cooling.",DetailExtraction(problem_description="Not cooling"))
+    result = respond("Show me the slots.")
+    choice = result["available_slots"][-1]
+    assert respond("The last one.")["customer_confirmed"]
+    with sessions() as db:
+        visit=db.get(Visit,1)
+        assert (visit.appliance, visit.problem_description, visit.time_slot)==("AC","Not cooling",choice)
+
+def test_mixed_policy_and_availability_uses_both_tools(call,sessions):
+    respond,events = call
+    msg="What times are free after lunch, and is the visit charge refundable?"
+    state=respond(msg,DetailExtraction(asks_availability=True, intent="question",faq_question="is the visit charge refundable?"))
+    assert state["next_action"]=="human_handoff"
+    assert "No eligible slot" in state["final_response"] and "verified answer" in state["final_response"]
+    assert [e["event_type"] for e in events][-3:]==["agent_decision","faq_lookup","human_handoff"]
+    assert_pending(sessions)
+
+def test_offer_correction_and_contextual_number(call,sessions):
+    respond,_ = call
+    respond("Cancel mat karna, bas time change karo.",DetailExtraction(intent="cancel"))
+    respond("What slots are available?")
+    result=respond("Kal morning nahi, evening mein.",DetailExtraction(intent="reschedule"))
+    assert not result["available_slots"] and result["offer_other_times"]
+    result=respond("yes")
+    slot=result["available_slots"][1]
+    assert respond("2")["customer_confirmed"]  # typed option, not keypad cancellation
+    with sessions() as db:
+        assert db.get(Visit,1).time_slot==slot
+
+def test_generic_paraphrase_ignores_model_invented_hour(call,sessions):
+    respond,_=call
+    state=respond("When could someone come?",DetailExtraction(asks_availability=True,preferred_time_slot="8-9pm"))
+    assert len(state["available_slots"])>1
+    state=respond("Is there already a booking under my name?")
+    assert state["awaiting_slot_choice"] and "reserved" in state["final_response"]
+    assert respond("9-10am",DetailExtraction(preferred_time_slot="9-10am"))["customer_confirmed"]
+
+def test_language_switch_during_offer_does_not_reorder_slots(call,sessions):
+    respond,_ = call
+    offered=respond("Show me the slots.")["available_slots"]
+    state=respond("Hinglish please")
+    assert state["language"]=="hinglish" and state["available_slots"]==offered
+    state=respond("Visit charge kitna hai?",DetailExtraction(intent="question"))
+    assert state["faq_source"]=="inspection_fee" and state["available_slots"]==offered
+    assert respond("The last one.")["customer_confirmed"]
+    with sessions() as db:
+        assert db.get(Visit,1).time_slot==offered[-1]

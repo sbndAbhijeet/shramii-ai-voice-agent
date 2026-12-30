@@ -2,6 +2,7 @@
 
 from functools import partial
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
@@ -49,13 +50,16 @@ def build_workflow(session_factory=SessionLocal, extractor=extract_with_model, l
     graph.add_node("human_handoff", partial(human_handoff, logger=logger))
     graph.add_edge(START, "calling_agent")
     graph.add_conditional_edges("calling_agent", route, {
+        "rag": "rag",
         "detail_agent": "detail_agent",
+        "human_handoff": "human_handoff",
         "decision_agent": "decision_agent",
         "await_input": END,
         "await_details": END,
         "end_call": END,
     })
     graph.add_conditional_edges("detail_agent", route, {
+        "await_input": END,
         "decision_agent": "decision_agent",
         "rag": "rag",
         "human_handoff": "human_handoff",
@@ -67,6 +71,8 @@ def build_workflow(session_factory=SessionLocal, extractor=extract_with_model, l
         "human_handoff": "human_handoff",
     })
     graph.add_conditional_edges("decision_agent", route, {
+        "rag": "rag",
+        "await_input": END,
         "await_details": END,
         "end_call": END,
         "human_handoff": "human_handoff",
@@ -75,7 +81,10 @@ def build_workflow(session_factory=SessionLocal, extractor=extract_with_model, l
     return graph.compile()
 
 
-def run_turn(graph: CompiledStateGraph, state: CallState, reply: CustomerInput) -> CallState:
+def run_turn(
+    graph: CompiledStateGraph, state: CallState, reply: CustomerInput,
+    config: RunnableConfig | None = None,
+) -> CallState:
     """Resume from start_call or the previous turn's returned state."""
     if reply.call_id != state["call_id"]:
         raise ValueError("The reply belongs to another call.")
@@ -90,7 +99,11 @@ def run_turn(graph: CompiledStateGraph, state: CallState, reply: CustomerInput) 
         "input_type": reply.input_type,
         "latest_customer_input": reply.message,
         "decision_reason": None,
+        "policy_after_lookup": None,
+        "booking_query": False,
+        "availability_query": False,
+        "previous_faq": state.get("faq_source") or state.get("previous_faq"),
         "faq_source": None,
         "detail_extraction": {},
-        "available_slots": [],
-    })
+        "available_slots": state.get("available_slots", []) if state.get("awaiting_slot_choice") else [],
+    }, config=config)

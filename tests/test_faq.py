@@ -61,3 +61,8 @@ def test_unavailable_knowledge_base_escalates(monkeypatch, tmp_path):
     result = ask("Inspection fee?")
     assert result["next_action"] == "human_handoff"
     assert result["handoff_reason"] == "The FAQ could not be read."
+
+def test_contextual_parts_policy():
+    assert ask("Does that include parts?", previous_faq="inspection_fee")["faq_source"] == "parts_policy"
+    assert ask("Does that include parts?")["next_action"] == "await_input"
+    assert ask("Does that include parts and free installation?", previous_faq="inspection_fee")["next_action"] == "human_handoff"

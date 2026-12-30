@@ -10,9 +10,10 @@ from backend.models.schemas import CustomerInput
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("visit_id", type=int, help="ID of an active mock visit")
+    parser.add_argument("--language", choices=["en","hi","hinglish"], default="en")
     args = parser.parse_args()
     try:
-        state = start_call(args.visit_id)
+        state = start_call(args.visit_id, language=args.language)
     except ValueError as exc:
         parser.error(str(exc))
 

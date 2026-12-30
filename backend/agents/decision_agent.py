@@ -1,5 +1,6 @@
 """Commit one booking decision and record its reason in the call history."""
 
+from backend.language import say
 from sqlalchemy.exc import IntegrityError
 
 from backend.database.postgres import SessionLocal
@@ -20,6 +21,10 @@ def decision_agent(state: CallState, session_factory=SessionLocal, logger=None) 
             raise
         result = handoff("A concurrent booking took the requested slot.")
 
+    if result["next_action"] == "human_handoff":
+        result["final_response"] = say(state,"handoff")
+    if state.get("policy_after_lookup") and result["next_action"] in {"await_input", "await_details"}:
+        result["next_action"] = "rag"
     result["current_agent"] = "decision_agent"
     result.setdefault("customer_confirmed", False)
     result.setdefault("available_slots", [])

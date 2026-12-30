@@ -6,7 +6,9 @@ from typing_extensions import NotRequired, TypedDict
 class CallState(TypedDict):
     # Call identification
     call_id: str
-    customer_phone: str
+    customer_phone: NotRequired[str]
+    language: NotRequired[str]
+    original_slot: NotRequired[str]
     channel: str
 
     input_type: NotRequired[str]
@@ -30,6 +32,13 @@ class CallState(TypedDict):
     problem_description: NotRequired[str | None]
 
     # Booking preferences
+    awaiting_slot_choice: NotRequired[bool]
+    confirm_after_faq: NotRequired[bool]
+    offer_other_times: NotRequired[bool]
+    appliance_clarification: NotRequired[str | None]
+    policy_after_lookup: NotRequired[str | None]
+    booking_query: NotRequired[bool]
+    availability_query: NotRequired[bool]
     preferred_date: NotRequired[str | None]
     preferred_time_slot: NotRequired[str | None]
     customer_confirmed: NotRequired[bool]
@@ -39,6 +48,7 @@ class CallState(TypedDict):
     booking_status: NotRequired[str | None]
     available_slots: NotRequired[list[str]]
     decision_reason: NotRequired[str | None]
+    previous_faq: NotRequired[str | None]
     faq_source: NotRequired[str | None]
     promoted_visit_id: NotRequired[int | None]
 
@@ -49,6 +59,7 @@ class CallState(TypedDict):
     handoff_reason: NotRequired[str | None]
     do_not_call: NotRequired[bool]
     detail_extraction: NotRequired[dict[str, Any]]
+    unrelated_count: NotRequired[int]
     retry_count: NotRequired[int]
     time_clarification_requested: NotRequired[bool]
 

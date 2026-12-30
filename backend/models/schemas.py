@@ -50,6 +50,11 @@ class DetailExtraction(BaseModel):
     landmark: Optional[str] = None
     preferred_time_slot: Optional[str] = None
     urgent: bool = False
+    asks_booking_status: bool = False
+    asks_availability: bool = False
+    keep_original_slot: bool = False
+    retracts_slot: bool = False
+    unrelated: bool = False
     ambiguous_time: bool = False
     customer_available: Optional[bool] = None
     faq_question: Optional[str] = None

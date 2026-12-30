@@ -3,40 +3,117 @@
     "id": "inspection_fee",
     "en": {
       "questions": [
-        "inspection fee", "inspection charge", "inspection cost",
-        "how much is the inspection fee", "how much does an inspection cost",
-        "what is the inspection charge", "what is the inspection fee",
-        "how much is the visit charge", "how much is the visit fee",
-        "how much do you charge for inspection", "what are the inspection charges",
-        "visit fee", "visit charge", "diagnostic fee"
+        "inspection fee",
+        "inspection charge",
+        "inspection cost",
+        "how much is the inspection fee",
+        "how much does an inspection cost",
+        "what is the inspection charge",
+        "what is the inspection fee",
+        "how much is the visit charge",
+        "how much is the visit fee",
+        "how much do you charge for inspection",
+        "what are the inspection charges",
+        "visit fee",
+        "visit charge",
+        "diagnostic fee",
+        "inspection charge kitna hai"
       ],
       "answer": "The inspection fee is ₹199. Parts and repair labour are charged separately."
     },
     "hi": {
-      "questions": ["जांच का शुल्क", "जाँच का शुल्क", "जांच का कितना खर्च है", "जाँच का कितना खर्च है", "विजिट चार्ज कितना है", "जांच के कितने पैसे लगेंगे"],
+      "questions": [
+        "जांच का शुल्क",
+        "जाँच का शुल्क",
+        "जांच का कितना खर्च है",
+        "जाँच का कितना खर्च है",
+        "विजिट चार्ज कितना है",
+        "जांच के कितने पैसे लगेंगे"
+      ],
       "answer": "जाँच का शुल्क ₹199 है। पुर्ज़ों और मरम्मत की मज़दूरी का खर्च अलग है।"
+    },
+    "hinglish": {
+      "answer": "Visit charge ₹199 hai. Parts aur repair labour ka paisa alag lagta hai.",
+      "questions": [
+        "visit charge kitna hai"
+      ]
     }
   },
   {
     "id": "visit_hours",
     "en": {
-      "questions": ["visit hours", "service hours", "what are your working hours", "what are the visit hours", "when do technicians visit"],
+      "questions": [
+        "visit hours",
+        "service hours",
+        "what are your working hours",
+        "what are the visit hours",
+        "when do technicians visit"
+      ],
       "answer": "We offer one-hour visits between 9 AM and 1 PM, subject to technician availability."
     },
     "hi": {
-      "questions": ["विजिट का समय क्या है", "टेक्नीशियन कब आते हैं", "काम का समय क्या है"],
+      "questions": [
+        "विजिट का समय क्या है",
+        "टेक्नीशियन कब आते हैं",
+        "काम का समय क्या है"
+      ],
       "answer": "सुबह 9 बजे से दोपहर 1 बजे तक एक घंटे की विज़िट मिलती है। समय टेक्नीशियन की उपलब्धता पर निर्भर है।"
+    },
+    "hinglish": {
+      "answer": "Visits 9 AM se 1 PM tak hoti hain, technician ki availability ke hisaab se.",
+      "questions": []
     }
   },
   {
     "id": "reschedule_process",
     "en": {
-      "questions": ["how do i reschedule", "how can i reschedule", "how do i change my appointment", "how to reschedule"],
+      "questions": [
+        "how do i reschedule",
+        "how can i reschedule",
+        "how do i change my appointment",
+        "how to reschedule"
+      ],
       "answer": "Press 3 to reschedule, then tell us your preferred one-hour slot. We'll check availability before changing the visit."
     },
     "hi": {
-      "questions": ["समय कैसे बदलें", "अपॉइंटमेंट कैसे बदलें", "विजिट का समय कैसे बदलें"],
+      "questions": [
+        "समय कैसे बदलें",
+        "अपॉइंटमेंट कैसे बदलें",
+        "विजिट का समय कैसे बदलें"
+      ],
       "answer": "समय बदलने के लिए 3 दबाएँ और अपनी पसंद का एक घंटे का समय बताएँ। समय बदलने से पहले हम उपलब्धता जाँचेंगे।"
+    },
+    "hinglish": {
+      "answer": "Time change ke liye 3 dabaiye. Pehle hum availability check karenge.",
+      "questions": []
+    }
+  },
+  {
+    "id": "parts_policy",
+    "en": {
+      "questions": [
+        "are parts included in the inspection fee",
+        "are parts included in the visit charge",
+        "inspection mein parts included hai",
+        "are parts extra",
+        "are parts charged separately"
+      ],
+      "answer": "The inspection fee covers diagnosis only. Parts and repair labour are separate; we ask for approval before repair."
+    },
+    "hi": {
+      "questions": [
+        "क्या जांच शुल्क में पुर्जे शामिल हैं",
+        "पुर्जों का पैसा अलग लगेगा",
+        "पुर्ज़ों का खर्च अलग है",
+        "पार्ट्स का पैसा अलग लगेगा"
+      ],
+      "answer": "जाँच शुल्क केवल जाँच के लिए है। पुर्ज़ों और मरम्मत का खर्च अलग है। मरम्मत से पहले आपकी अनुमति ली जाएगी।"
+    },
+    "hinglish": {
+      "answer": "Inspection sirf diagnosis cover karta hai. Parts aur labour alag hain; repair se pehle aapki permission lenge.",
+      "questions": [
+        "parts ka paisa alag lagega"
+      ]
     }
   }
 ]

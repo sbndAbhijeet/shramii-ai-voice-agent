@@ -1,5 +1,6 @@
 """Transactional booking rules for the local repair simulator."""
 
+from backend.language import say
 from datetime import date, timedelta
 
 from sqlalchemy import select
@@ -7,16 +8,26 @@ from sqlalchemy.orm import Session
 
 from backend.database.models import Technician, Visit, WaitingList
 from backend.graph.state import CallState
-from backend.scheduler.slots import VALID_SLOTS
+from backend.scheduler.slots import VALID_SLOTS, daypart_hours, matching_hours
 
 
 OCCUPIED = ("pending", "confirmed", "scheduled")
 
 
+def appliance_key(value: str) -> str:
+    key = " ".join(value.casefold().replace("-", " ").split())
+    aliases = {
+        "air conditioner": "ac", "air conditioning": "ac", "a/c": "ac", "एसी": "ac",
+        "fridge": "refrigerator", "फ्रिज": "refrigerator", "washer": "washing machine",
+        "वॉशिंग मशीन": "washing machine", "microwave oven": "microwave", "माइक्रोवेव": "microwave",
+    }
+    return aliases.get(key, key)
+
+
 def qualified(technician: Technician, appliance: str) -> bool:
     skills = (technician.skills or "").split(",")
     return technician.is_active and bool(appliance.strip()) and any(
-        skill.strip().casefold() == appliance.strip().casefold() for skill in skills
+        appliance_key(skill) == appliance_key(appliance) for skill in skills
     )
 
 
@@ -61,8 +72,50 @@ def handoff(reason: str) -> dict:
     }
 
 
+def read_booking(db: Session, state: CallState, *, offer_slots: bool) -> dict:
+    """Look up only the visit bound to this call; a slot offer never writes a booking."""
+    visit = db.scalar(select(Visit).where(Visit.id == state.get("booking_id"),
+                                          Visit.customer_id == state.get("customer_id")))
+    resume = "await_details" if state.get("call_stage") == "details" else "await_input"
+    result = dict(next_action=resume, booking_query=False, availability_query=False,
+                  available_slots=state.get("available_slots", []),
+                  decision_reason="Read the selected customer's visit without changing it.")
+    if visit is None or visit.status not in OCCUPIED:
+        return {**result, "available_slots": [], "awaiting_slot_choice": False,
+                "final_response": say(state, "none_booked")}
+    summary = say(state, "existing_" + visit.status, date=visit.visit_date.isoformat(), slot=visit.time_slot)
+    if not offer_slots:
+        return {**result, "booking_status":visit.status, "final_response":summary}
+    if visit.visit_date != date.today() + timedelta(days=1):
+        return handoff("This visit is outside tomorrow's schedule.")
+    technicians = db.scalars(select(Technician).order_by(Technician.id)).all()
+    appliance = state.get("appliance") or visit.appliance
+    if not any(qualified(tech, appliance) for tech in technicians):
+        message = say(state, "unsupported_device", device=appliance, booked=visit.appliance)
+        return {**result, "next_action":"await_details", "call_stage":"details",
+                "appliance_clarification":message, "available_slots":[], "awaiting_slot_choice":False,
+                "offer_other_times":False, "preferred_time_slot":None,
+                "decision_reason":"No technician services the stated appliance; verify the appliance, not the hour.",
+                "final_response":message}
+    capacity_by_hour = capacity(db, visit, technicians, appliance)
+    requested = matching_hours(state["latest_customer_input"])
+    if not any(capacity_by_hour.values()):
+        return handoff("All eligible technicians are occupied throughout tomorrow's service hours.")
+    slots = [hour for hour in requested if capacity_by_hour[hour]]
+    response = say(state,"available",slots=", ".join(slots)) if slots else say(state,"no_matching")
+    return {**result, "next_action":"await_details", "call_stage":"details", "appliance":appliance,
+            "customer_landmark":state.get("customer_landmark") or visit.customer.landmark,
+            "problem_description":state.get("problem_description") or (
+                visit.problem_description if appliance_key(appliance) == appliance_key(visit.appliance) else None),
+            "awaiting_slot_choice":bool(slots), "offer_other_times":not slots, "available_slots":slots,
+            "preferred_time_slot":None, "booking_status":visit.status,
+            "final_response":(summary + " " if state.get("booking_query") else "") + response}
+
+
 def schedule(db: Session, state: CallState) -> dict:
     """Apply one decision within the caller's transaction."""
+    if state.get("booking_query") or state.get("availability_query"):
+        return read_booking(db, state, offer_slots=bool(state.get("availability_query")))
     booking_id = state.get("booking_id")
     visit = db.get(Visit, booking_id, with_for_update=True) if booking_id else None
     if visit is None or state.get("customer_id", visit.customer_id) != visit.customer_id:
@@ -76,7 +129,7 @@ def schedule(db: Session, state: CallState) -> dict:
             "do_not_call": True,
             "booking_status": visit.status,
             "decision_reason": "The customer requested no further calls.",
-            "final_response": "We will stop calling you. Your appointment is unchanged.",
+            "final_response": say(state,"optout"),
         }
     if state.get("handoff_required"):
         return handoff(state.get("handoff_reason") or "The request needs human review.")
@@ -87,7 +140,7 @@ def schedule(db: Session, state: CallState) -> dict:
             "next_action": "end_call",
             "booking_status": visit.status,
             "decision_reason": "This visit was already cancelled.",
-            "final_response": "Your visit is already cancelled.",
+            "final_response": say(state,"already"),
         }
     if visit.status not in OCCUPIED or visit.visit_date != date.today() + timedelta(days=1):
         return handoff("The visit is outside tomorrow's active schedule.")
@@ -100,7 +153,7 @@ def schedule(db: Session, state: CallState) -> dict:
     if intent == "cancel":
         visit.status = "cancelled"
         reason = "The customer explicitly cancelled the visit."
-        response = "Your visit is cancelled."
+        response = say(state,"cancelled")
     else:
         if intent not in {"confirm", "reschedule"}:
             return handoff("The customer has not confirmed a booking choice.")
@@ -109,7 +162,7 @@ def schedule(db: Session, state: CallState) -> dict:
             return result
         moved = old_slot != visit.time_slot or previous is None or visit.technician_id != previous.id
         reason = "A qualified technician is available for the requested hour."
-        response = f"Your visit is {'rescheduled' if moved else 'confirmed'} for {visit.time_slot} tomorrow."
+        response = say(state,"rescheduled" if moved else "confirmed",slots=visit.time_slot)
 
     # Release the old reservation before inserting its replacement in the same transaction.
     db.flush()
@@ -142,9 +195,41 @@ def allocate(db: Session, state: CallState, visit: Visit, technicians: list[Tech
     if state.get("preferred_date") and state["preferred_date"] != visit.visit_date.isoformat():
         return handoff("The requested date differs from the booked date.")
 
-    eligible = [t for t in technicians if qualified(t, appliance)]
-    if not eligible:
+    available = capacity(db, visit, technicians, appliance)
+    if not any(qualified(t, appliance) for t in technicians):
         return handoff("No active technician has the required appliance skill.")
+    allowed_hours = daypart_hours(state.get("latest_customer_input", ""))
+    if slot not in matching_hours(state.get("latest_customer_input", "")):
+        return read_booking(db, state, offer_slots=True)
+    if not available[slot]:
+        alternatives = [hour for hour, choices in available.items() if choices and hour != visit.time_slot and hour in allowed_hours]
+        if not alternatives and len(allowed_hours) < len(VALID_SLOTS):
+            return read_booking(db, state, offer_slots=True)
+        if not alternatives:
+            return handoff("The requested hour is full and no alternative is available.")
+        return {
+            "next_action": "await_details",
+            "call_stage": "details",
+            "booking_status": visit.status,
+            "preferred_time_slot": None,
+            "customer_confirmed": False,
+            "available_slots": alternatives,
+            "awaiting_slot_choice": True,
+            "decision_reason": "All qualified technicians are booked for the requested hour.",
+            "final_response": say(state,"full",slots=", ".join(alternatives)),
+        }
+    visit.technician_id = available[slot][0].id
+    visit.time_slot = slot
+    visit.appliance = appliance
+    visit.problem_description = problem
+    visit.customer.landmark = landmark
+    visit.status = "confirmed"
+    return None
+
+
+
+def capacity(db, visit, technicians, appliance):
+    eligible = [t for t in technicians if qualified(t, appliance)]
     occupied = set(db.execute(
         select(Visit.technician_id, Visit.time_slot).where(
             Visit.visit_date == visit.visit_date, Visit.status.in_(OCCUPIED), Visit.id != visit.id
@@ -156,24 +241,4 @@ def allocate(db: Session, state: CallState, visit: Visit, technicians: list[Tech
         hour: [t for t in eligible if (t.id, hour) not in occupied]
         for hour in VALID_SLOTS
     }
-    if not available[slot]:
-        alternatives = [hour for hour, choices in available.items() if choices and hour != visit.time_slot]
-        if not alternatives:
-            return handoff("The requested hour is full and no alternative is available.")
-        return {
-            "next_action": "await_details",
-            "call_stage": "details",
-            "booking_status": visit.status,
-            "preferred_time_slot": None,
-            "customer_confirmed": False,
-            "available_slots": alternatives,
-            "decision_reason": "All qualified technicians are booked for the requested hour.",
-            "final_response": f"That hour is full. Would you like {', '.join(alternatives)} instead?",
-        }
-    visit.technician_id = available[slot][0].id
-    visit.time_slot = slot
-    visit.appliance = appliance
-    visit.problem_description = problem
-    visit.customer.landmark = landmark
-    visit.status = "confirmed"
-    return None
+    return available

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shramii · Voice desk</title><link rel="stylesheet" href="/assets/phone.css"><script defer src="/assets/phone.js"></script></head>
+<body><header><strong><span class="mark">∿</span> Shramii</strong><span>Repair service / Voice desk</span></header>
+<main><div class="heading"><div><h1>Call simulator<span>.</span></h1><p>Tomorrow’s repair visits</p></div><label>Mock visit<select id="visit"></select></label></div>
+<div class="grid"><section class="phone" data-mode="waiting" id="phone"><div class="strip"><span><i></i> <b id="status">Ready</b></span><time id="clock">00:00</time></div>
+<div class="stage"><div class="halo"><div class="orb"></div></div><h2 id="mode">Standby</h2><span id="visitLabel">Select a visit to call</span></div>
+<div class="controls"><button id="start" class="primary">Start call</button><button id="end">End call</button><button id="mute">Mic on</button><button id="speaker">Speaker on</button></div>
+<div class="keypad"><b>Call keypad</b><div id="keys"></div><button id="miss">Simulate no answer</button></div></section>
+<section class="conversation"><div class="strip"><h2>Conversation</h2><select id="lang" aria-label="Conversation language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select></div>
+<div id="chat" role="log"><p class="empty">Your call transcript will appear here.</p></div>
+<form id="form"><div class="composer"><input id="msg" maxlength="1000" placeholder="Type your reply…" aria-label="Customer reply" required><button class="primary">Send</button></div><button id="mic" type="button">Dictate reply</button></form><p id="notice" role="status"></p></section></div>
+<section id="transfer" hidden><div class="strip"><h2>Operator console</h2><b id="timer"></b></div><p id="summary"></p><label>Operator credential <input id="operatorKey" type="password" autocomplete="off"></label>
+<div id="invite"><p>Incoming handoff · Connect as operator?</p><button id="accept">Accept</button><button id="decline">Decline</button></div><div id="connected" hidden><input id="answer" maxlength="1000" placeholder="Operator reply"><button id="respond">Send operator reply</button></div><button id="cancel">Cancel transfer</button></section>
+<details><summary>Technical details</summary><pre id="audit">No events yet.</pre></details></main></body></html>

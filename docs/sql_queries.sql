@@ -14,6 +14,6 @@ SELECT
 FROM visits v
 JOIN customers c ON c.id = v.customer_id
 LEFT JOIN technicians t ON t.id = v.technician_id
-WHERE v.visit_date = CURRENT_DATE + 1
+WHERE v.visit_date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date + 1
   AND v.status IN ('confirmed', 'scheduled')
 ORDER BY t.name, v.time_slot;

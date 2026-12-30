@@ -33,3 +33,49 @@ def normalize_slot(value: str | None) -> str | None:
             return None
     candidate = f"{start:02d}:00-{end:02d}:00"
     return candidate if candidate in VALID_SLOTS else None
+
+
+def daypart_hours(message: str) -> list[str]:
+    """Return service hours within the requested part of the day."""
+    text = message.casefold()
+    text = re.sub(r"(morning|subah|सुबह|evening|shaam|शाम|afternoon|dopahar|दोपहर)\s+(?:nahi|nahin|नहीं)", "", text)
+    hours = list(VALID_SLOTS)
+    for pattern, lower, upper in (
+        (r"evening|shaam|शाम", 17, 24), (r"after[ -]lunch|lunch ke baad|लंच के बाद|खाने के बाद", 13, 17),
+        (r"afternoon|dopahar|दोपहर", 12, 17), (r"morning|subah|सुबह", 0, 12),
+    ):
+        if re.search(pattern, text):
+            hours = [slot for slot in hours if lower <= int(slot[:2]) < upper]
+    return hours
+
+
+def matching_hours(message: str, extracted_slot: str | None = None) -> list[str]:
+    """Intersect the time window with demo hours, never with invented capacity."""
+    text = message.casefold()
+    hours = daypart_hours(text)
+    # A spoken range can have an unsupported endpoint. Do not silently replace it.
+    match = re.search(r"(?<!\d)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|to|से)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\d)", text)
+    if match:
+        exact = normalize_slot(match.group().strip())
+        return [slot for slot in hours if slot == exact]
+    match = re.search(r"\b(after|before|at|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?|\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje|बजे)(?:\s+(ke baad|के बाद))?", text)
+    if match:
+        relation, hour, minute, period, other_hour, other_minute, other_period, after = match.groups()
+        h = int(hour or other_hour)
+        marker = period or other_period
+        if marker in {"am","pm"}:
+            h = h % 12 + (12 if marker == "pm" else 0)
+        target = h * 60 + int(minute or other_minute or 0)
+        def matches(slot):
+            start = int(slot[:2]) * 60
+            if relation == "after" or after:
+                return start > target
+            if relation == "before":
+                return start < target
+            if relation == "from":
+                return start >= target
+            return start == target
+        return [slot for slot in hours if matches(slot)]
+    if extracted_slot:
+        return [slot for slot in hours if slot == normalize_slot(extracted_slot)]
+    return hours

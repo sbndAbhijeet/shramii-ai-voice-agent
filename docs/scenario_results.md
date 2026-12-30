@@ -1,7 +1,7 @@
 # Repair call scenario results
 
 All eight cases passed in `tests/test_workflow.py`. The full suite passed
-36 tests on Python 3.14.2. Each case started with 10 pending visits for
+91 tests on Python 3.14.2 in the final 30 December regression. Each case started with 10 pending visits for
 tomorrow, 3 technicians and 4 waiting customers in isolated PostgreSQL
 tables. The tests used controlled extraction results and captured the events
 in memory. They checked the saved responses, booking state and handoff count.
@@ -30,3 +30,59 @@ Run the controlled suite with `python -m pytest -q`. Run the three live
 checks with `python -m scripts.test_live_workflow` and configured Groq
 credentials. Both commands require local PostgreSQL. The live script also
 requires MongoDB.
+
+## LangSmith traces
+
+Both runs were verified in the private `shramii-voice-agent` project on
+29 December 2026. The tracing key submitted the runs to AWS US, and the
+signed-in dashboard showed both results.
+
+| Run | ID | Observed result |
+|---|---|---|
+| [Confirmed repair visit](https://aws.smith.langchain.com/public/fc70e2e7-9b37-4e8d-85b5-5b30019a0de2/r/12a773bd-c308-493b-bd5b-52489eea5fea?start_time=2026-12-29T13%3A44%3A05.965376Z) | `12a773bd-c308-493b-bd5b-52489eea5fea` | Live ChatGroq extraction followed by the Decision Agent confirming 09:00–10:00. |
+| Extraction failure and handoff | `7d44c913-06a0-4341-9433-6a25f4d90b54` | A controlled extraction exception triggered human handoff. The graph completed its recovery and left the visit pending. |
+
+## Evidence for the demo
+
+Run `python -m scripts.show_evidence` from the project root. The script uses
+temporary PostgreSQL tables and controlled extraction to demonstrate a
+confirmation and a cancellation. It runs the [schedule query](sql_queries.sql)
+before rolling back the fixture. The verified run showed a confirmed AC visit
+for Arjun Sharma and a waiting-list AC visit scheduled for Rahul Verma,
+both at 09:00–10:00. It also printed the three saved customer responses.
+
+The script reads the original MongoDB events for the two traced calls when
+available in the local database. Show the booking's `detail_extraction` document
+and `agent_decision` reason, then the failed extraction and `human_handoff`
+document. The following query returned five handoffs in the demo database.
+
+```javascript
+db.call_events.find(
+  { event_type: "human_handoff" },
+  { _id: 0, call_id: 1, "payload.reason": 1 }
+)
+```
+
+In LangSmith, open the public booking trace and expand `ChatGroq` and
+`decision_agent`. For the private failure trace, open the signed-in
+`shramii-voice-agent` project and select **Extraction failure and handoff**.
+Show the error inside **Extract and validate repair details** and the
+subsequent `human_handoff` node. The graph recovered from the error, so its
+outer run shows success. Reviewers need workspace access to open this trace
+directly. The demo recording can show the private trace on screen.
+
+## Final submission check (30 December 2026)
+
+| Assignment deliverable | Verification |
+|---|---|
+| Runnable three-agent text simulation, LangGraph routing and handoff | All eight cases above passed as part of the 91-test suite. The tests use controlled extraction; the live Groq checks above are separate evidence. |
+| LangChain extraction and FAQ/price retrieval | Regression tests cover structured extraction, grounded FAQ answers and handoff when no approved answer is available. |
+| PostgreSQL and MongoDB evidence | A fresh run of `python -m scripts.show_evidence` showed a confirmed visit, a waiting-list promotion and three saved responses. MongoDB returned the original trace audit documents and 19 mock handoff records. The count varies with local demo history. |
+| Setup, flow diagram and one-page integration design | [README](../README.md), [call flow](architecture.md) and [integration design](integration_design.md). The integration design describes a proposed adapter, not deployed endpoints. |
+| Ten JSONL samples | [Training examples](../data/training_examples.jsonl); all ten outputs validate against `DetailExtraction`. |
+| One successful and one failed LangSmith trace | Both were previously verified in LangSmith. The booking trace is public; the failed extraction trace remains private and reviewer access is unverified. |
+| Three-minute demo video | No recording was found in the repository during this check. The README contains a recording outline. |
+
+The final run used the existing local environment. It did not rerun Groq or
+upload traces. A prior fresh Python environment check passed before the latest
+conversation changes; a fresh install of this final revision was not verified.

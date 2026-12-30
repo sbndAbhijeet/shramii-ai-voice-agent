@@ -67,3 +67,9 @@ def test_extraction_failure_hands_off():
                           extractor=lambda _: (_ for _ in ()).throw(ValueError("bad output")),
                           logger=lambda **_: None)
     assert result["next_action"] == "human_handoff"
+
+def test_repeated_unrelated_topic_hands_off_without_lookup():
+    first = run("Cricket score?", DetailExtraction(intent="question", unrelated=True))
+    assert first["next_action"] == "await_details"
+    second = run("Football score?", DetailExtraction(intent="question", unrelated=True), unrelated_count=1)
+    assert second["next_action"] == "human_handoff"
